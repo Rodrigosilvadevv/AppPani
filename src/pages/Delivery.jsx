@@ -213,7 +213,7 @@ function Checkout({ p, linhas, subtotal, mudar, abrirPeso, fechar, feito }) {
 export function Loja({ p, voltar, aoPedir }) {
   const say = useToast();
   const [itens, setItens] = useState(null);
-  const [quentes, setQuentes] = useState([]);
+  const [quentes, setQuentes] = usseState([]);
   const [sacola, setSacola] = useState(() => lerSacola(p.id));
   const [cat, setCat] = useState(null);
   const [peso, setPeso] = useState(null);
