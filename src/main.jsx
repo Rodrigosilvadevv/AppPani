@@ -4,7 +4,7 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react
 import './index.css';
 import { configurado, supabase } from './lib/supabase';
 import { AuthProvider, useAuth } from './auth/AuthProvider';
-import { ConfirmProvider, Logo, Spinner, ToastProvider, btn, btn2 } from './ui';
+import { ConfirmProvider, Logo, Spinner, ToastProvider, btn, btn2, useToast } from './ui';
 import { ehNativo, esconderSplash, iniciarNativo } from './lib/native';
 import { ouvirPushNativo } from './lib/push';
 import { SUPORTE_EMAIL } from './config';
@@ -44,6 +44,7 @@ class Barreira extends Component {
 /* ---------- integrações do app nativo: deep link, splash, push ---------- */
 function PonteNativa() {
   const nav = useNavigate();
+  const say = useToast();
   useEffect(() => {
     iniciarNativo();
     const t = setTimeout(esconderSplash, 150);
@@ -55,26 +56,45 @@ function PonteNativa() {
       import('@capacitor/app').then(async ({ App }) => {
         const h = await App.addListener('appUrlOpen', async ({ url }) => {
           // volta do login social (app.apppani.mobile://login#access_token=…) ou link do e-mail
+          const fechaNavegador = () => import('@capacitor/browser').then(({ Browser }) => Browser.close()).catch(() => {});
           try {
             const u = new URL(url);
             const frag = new URLSearchParams((u.hash || '').replace(/^#/, ''));
+            const motivo = frag.get('error_description') || frag.get('error') || u.searchParams.get('error_description') || u.searchParams.get('error');
+            if (motivo) {
+              fechaNavegador();
+              console.error('[login]', motivo);
+              say('Não foi possível concluir o login. Tente de novo.');
+              return;
+            }
             const at = frag.get('access_token');
             const rt = frag.get('refresh_token');
             if (at && rt) {
-              await supabase.auth.setSession({ access_token: at, refresh_token: rt });
+              fechaNavegador();
+              const { error } = await supabase.auth.setSession({ access_token: at, refresh_token: rt });
+              if (error) throw error;
               if (frag.get('type') === 'recovery') nav('/redefinir-senha', { replace: true });
               return;
             }
             const code = u.searchParams.get('code');
-            if (code) { await supabase.auth.exchangeCodeForSession(code); return; }
+            if (code) {
+              fechaNavegador();
+              const { error } = await supabase.auth.exchangeCodeForSession(code);
+              if (error) throw error;
+              return;
+            }
+            fechaNavegador();
             if (u.pathname && u.pathname !== '/') nav(u.pathname + u.search, { replace: true });
-          } catch (e) { console.error('[deeplink]', e); }
+          } catch (e) {
+            console.error('[deeplink]', e);
+            say('Não foi possível concluir o login. Tente de novo.');
+          }
         });
         if (vivo) sub = h; else h.remove();
       }).catch(() => {});
     }
     return () => { clearTimeout(t); vivo = false; sub?.remove(); };
-  }, [nav]);
+  }, [nav, say]);
   return null;
 }
 

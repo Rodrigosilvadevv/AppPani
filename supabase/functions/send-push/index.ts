@@ -14,7 +14,12 @@
 //  Variáveis de ambiente (Supabase → Edge Functions → Secrets):
 //    SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY   (já vêm prontas)
 //    VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT   → push na web
-//    FCM_SERVICE_ACCOUNT  → JSON da conta de serviço do Firebase (push no app das lojas)
+//    FCM_SERVICE_ACCOUNT  → JSON da conta de serviço do Firebase (push no ANDROID)
+//    APNS_KEY_ID          → Key ID da chave .p8 de APNs (push no IPHONE, direto da Apple)
+//    APNS_TEAM_ID         → Team ID da Apple (ex: 882XKXMS4F)
+//    APNS_PRIVATE_KEY     → conteúdo do .p8 de APNs (com as linhas BEGIN/END)
+//    APNS_BUNDLE_ID       → bundle do app iOS (padrão: com.apppani.app)
+//    APNS_PRODUCTION      → "false" só para build de desenvolvimento (padrão: produção = TestFlight/App Store)
 //    APP_URL              → https://seusite.com (link aberto ao tocar na notificação)
 // =====================================================================
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -27,6 +32,11 @@ const VAPID_PUB = Deno.env.get('VAPID_PUBLIC_KEY') || '';
 const VAPID_PRIV = Deno.env.get('VAPID_PRIVATE_KEY') || '';
 const VAPID_SUB = Deno.env.get('VAPID_SUBJECT') || 'mailto:suporte@apppani.app';
 const FCM_SA = Deno.env.get('FCM_SERVICE_ACCOUNT') || '';
+const APNS_KEY_ID = Deno.env.get('APNS_KEY_ID') || '';
+const APNS_TEAM_ID = Deno.env.get('APNS_TEAM_ID') || '';
+const APNS_KEY = Deno.env.get('APNS_PRIVATE_KEY') || '';
+const APNS_BUNDLE_ID = Deno.env.get('APNS_BUNDLE_ID') || 'com.apppani.app';
+const APNS_PRODUCAO = Deno.env.get('APNS_PRODUCTION') !== 'false';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -46,7 +56,7 @@ const CATS: Record<string, { emoji: string; un: string; col: string }> = {
   doce: { emoji: '🍰', un: 'doce', col: 'av_doce' },
 };
 
-/* ------------------------- FCM (app nativo) ------------------------- */
+/* ------------------------- FCM (Android) ---------------------------- */
 let fcmCache: { token: string; exp: number } | null = null;
 
 const b64url = (b: Uint8Array) =>
@@ -88,7 +98,7 @@ async function tokenFcm(sa: Record<string, string>) {
 
 type Aviso = { title: string; body: string; url: string; tag: string };
 
-async function enviarNativo(tokens: { endpoint: string; token: string }[], aviso: Aviso) {
+async function enviarFcm(tokens: { endpoint: string; token: string }[], aviso: Aviso) {
   if (!tokens.length || !FCM_SA) return { ok: 0, mortos: [] as string[] };
   let sa: Record<string, string>;
   try { sa = JSON.parse(FCM_SA); } catch { console.error('FCM_SERVICE_ACCOUNT inválido'); return { ok: 0, mortos: [] }; }
@@ -108,7 +118,6 @@ async function enviarNativo(tokens: { endpoint: string; token: string }[], aviso
           notification: { title: aviso.title, body: aviso.body },
           data: { url: aviso.url },
           android: { priority: 'HIGH', notification: { sound: 'default', tag: aviso.tag, channel_id: 'fornadas' } },
-          apns: { payload: { aps: { sound: 'default', 'thread-id': aviso.tag, badge: 1 } } },
         },
       }),
     });
@@ -116,6 +125,70 @@ async function enviarNativo(tokens: { endpoint: string; token: string }[], aviso
     const txt = await r.text();
     if (r.status === 404 || /UNREGISTERED|INVALID_ARGUMENT/.test(txt)) mortos.push(t.endpoint);
     else console.error('fcm', r.status, txt.slice(0, 300));
+  }));
+
+  return { ok, mortos };
+}
+
+/* ----------------- APNs (iPhone) — direto da Apple, sem Firebase ----------------- */
+// O token do iPhone é o do APNs (não é FCM), então vai direto para api.push.apple.com,
+// autenticado pela chave .p8 (JWT ES256). A Apple recusa renovar o token com menos de 20 min.
+let apnsCache: { token: string; criadoEm: number } | null = null;
+
+async function jwtApns() {
+  const agora = Math.floor(Date.now() / 1000);
+  if (apnsCache && agora - apnsCache.criadoEm < 50 * 60) return apnsCache.token;
+
+  const cabec = b64url(new TextEncoder().encode(JSON.stringify({ alg: 'ES256', kid: APNS_KEY_ID })));
+  const corpo = b64url(new TextEncoder().encode(JSON.stringify({ iss: APNS_TEAM_ID, iat: agora })));
+  const chave = await crypto.subtle.importKey(
+    'pkcs8', pemParaBytes(APNS_KEY),
+    { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign'],
+  );
+  // WebCrypto já devolve a assinatura no formato r||s que o JWT ES256 exige
+  const assinatura = await crypto.subtle.sign(
+    { name: 'ECDSA', hash: 'SHA-256' }, chave, new TextEncoder().encode(`${cabec}.${corpo}`),
+  );
+  const token = `${cabec}.${corpo}.${b64url(new Uint8Array(assinatura))}`;
+  apnsCache = { token, criadoEm: agora };
+  return token;
+}
+
+async function enviarApns(aparelhos: { endpoint: string; token: string }[], aviso: Aviso) {
+  if (!aparelhos.length || !APNS_KEY || !APNS_KEY_ID || !APNS_TEAM_ID) return { ok: 0, mortos: [] as string[] };
+  const host = APNS_PRODUCAO ? 'https://api.push.apple.com' : 'https://api.sandbox.push.apple.com';
+  const jwt = await jwtApns();
+  const mortos: string[] = [];
+  let ok = 0;
+
+  await Promise.all(aparelhos.map(async (a) => {
+    try {
+      const r = await fetch(`${host}/3/device/${a.token}`, {
+        method: 'POST',
+        headers: {
+          authorization: `bearer ${jwt}`,
+          'apns-topic': APNS_BUNDLE_ID,
+          'apns-push-type': 'alert',
+          'apns-priority': '10',
+          'apns-collapse-id': aviso.tag.slice(0, 64),
+        },
+        body: JSON.stringify({
+          aps: {
+            alert: { title: aviso.title, body: aviso.body },
+            sound: 'default',
+            'thread-id': aviso.tag,
+            badge: 1,
+          },
+          url: aviso.url, // vem em notification.data no app
+        }),
+      });
+      if (r.ok) { ok++; return; }
+      const motivo = (await r.json().catch(() => ({}))) as { reason?: string };
+      if (r.status === 410 || motivo.reason === 'BadDeviceToken' || motivo.reason === 'Unregistered') mortos.push(a.endpoint);
+      else console.error('apns', r.status, motivo.reason);
+    } catch (e) {
+      console.error('apns', (e as Error).message?.slice(0, 200));
+    }
   }));
 
   return { ok, mortos };
@@ -254,19 +327,28 @@ Deno.serve(async (req) => {
 
     const { data: subs } = await db.from('push_subscriptions').select('endpoint, p256dh, auth').in('user_id', users);
     const todas = subs || [];
-    const nativos = todas.filter((s) => s.endpoint.startsWith('native:'))
-      .map((s) => ({ endpoint: s.endpoint, token: s.endpoint.split(':').slice(2).join(':') }));
+    // endpoint dos nativos = "native:<ios|android>:<token>"
+    const nativos = todas.filter((s) => s.endpoint.startsWith('native:')).map((s) => {
+      const [, plataforma, ...resto] = s.endpoint.split(':');
+      return { endpoint: s.endpoint, plataforma, token: resto.join(':') };
+    });
+    const android = nativos.filter((n) => n.plataforma === 'android');
+    const ios = nativos.filter((n) => n.plataforma === 'ios');
     const web = todas.filter((s) => !s.endpoint.startsWith('native:'));
 
-    const [rn, rw] = await Promise.all([enviarNativo(nativos, aviso), enviarWeb(web, aviso)]);
+    const [ra, ri, rw] = await Promise.all([
+      enviarFcm(android, aviso),
+      enviarApns(ios, aviso),
+      enviarWeb(web, aviso),
+    ]);
 
-    const mortos = [...rn.mortos, ...rw.mortos];
+    const mortos = [...ra.mortos, ...ri.mortos, ...rw.mortos];
     if (mortos.length) await db.from('push_subscriptions').delete().in('endpoint', mortos);
 
     return json({
-      enviados: rn.ok + rw.ok,
+      enviados: ra.ok + ri.ok + rw.ok,
       aparelhos: todas.length,
-      nativos: rn.ok,
+      nativos: ra.ok + ri.ok,
       web: rw.ok,
       removidos: mortos.length,
     });

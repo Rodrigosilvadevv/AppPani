@@ -40,12 +40,14 @@ preencha `VITE_EMPRESA` e `VITE_SUPORTE_EMAIL` no `.env`. Faça o deploy antes d
 1. Crie um projeto em [console.firebase.google.com](https://console.firebase.google.com) (pode ser sem Analytics).
 2. **Android** → adicionar app → package name **`app.apppani.mobile`** → baixe `google-services.json`
    → coloque em `android/app/google-services.json`.
-3. **iOS** → adicionar app → bundle ID **`app.apppani.mobile`** → baixe `GoogleService-Info.plist`
-   → coloque em `ios/App/App/GoogleService-Info.plist`.
-4. No **Apple Developer → Certificates, Identifiers & Profiles → Keys**, crie uma chave **APNs** (.p8),
-   anote o *Key ID* e o *Team ID*, e envie o .p8 em **Firebase → Configurações do projeto → Cloud Messaging → Apple**.
+3. **Android** já está coberto pelo passo 2 (`google-services.json`). **iOS não usa Firebase**: o push do iPhone
+   vai direto para a Apple (APNs), com a chave `.p8` do passo 4.
+4. No **Apple Developer → Certificates, Identifiers & Profiles → Keys → +**, crie uma chave com o serviço
+   **Apple Push Notifications service (APNs)** marcado. Baixe o `.p8` (só dá para baixar uma vez) e anote o *Key ID*.
+   Cadastre no Supabase (Edge Functions → Secrets): `APNS_KEY_ID`, `APNS_TEAM_ID` (`882XKXMS4F`),
+   `APNS_PRIVATE_KEY` (conteúdo do .p8). Detalhes em `docs/ALTERACOES-PUSH-ZOOM-LOGIN.md`.
 5. **Firebase → Configurações do projeto → Contas de serviço → Gerar nova chave privada** (JSON).
-   Cole o JSON inteiro no secret `FCM_SERVICE_ACCOUNT` da Edge Function.
+   Cole o JSON inteiro no secret `FCM_SERVICE_ACCOUNT` da Edge Function (push no Android).
 
 Teste o push **em aparelho de verdade**: simulador de iPhone não recebe notificação remota.
 

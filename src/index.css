@@ -12,6 +12,7 @@ body {
   color: #1c1917;
   background: #fff;
   overscroll-behavior-y: none; /* evita o "pull to refresh" do navegador dentro do app */
+  overscroll-behavior-x: none; /* nada de arrastar para os lados */
 }
 input, textarea, select, button { font-family: inherit; }
 input, textarea, select { font-size: 16px; } /* evita zoom automático no iPhone */
@@ -21,6 +22,11 @@ img { max-width: 100%; }
 /* no app nativo o texto não é selecionável (parece nativo); campos e conteúdo continuam normais */
 .nativo body { user-select: none; -webkit-user-select: none; }
 .nativo input, .nativo textarea, .nativo [data-selecionavel] { user-select: text; -webkit-user-select: text; }
+
+/* app nativo: rola só para cima e para baixo; sem arrastar nem zoom para os lados.
+   Carrosséis com rolagem horizontal continuam funcionando (são contêineres próprios). */
+.nativo html { overflow-x: hidden; }
+.nativo html, .nativo body { touch-action: pan-y; }
 
 :focus-visible { outline: 2px solid #dc2626; outline-offset: 2px; }
 ::selection { background: #fecaca; }

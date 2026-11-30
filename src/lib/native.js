@@ -110,6 +110,8 @@ export async function pegarLocalizacao() {
 export async function iniciarNativo() {
   if (!ehNativo()) return;
   document.documentElement.classList.add('nativo');
+  // sem zoom por pinça (complementa o bridge do iOS e o viewport)
+  document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
   try {
     const { StatusBar, Style } = await import('@capacitor/status-bar');
     await StatusBar.setStyle({ style: Style.Light }); // texto escuro sobre o topo branco
