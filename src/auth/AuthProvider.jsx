@@ -19,8 +19,20 @@ export function AuthProvider({ children }) {
     if (!uid) return null;
     // o gatilho do banco cria o perfil no cadastro; em redes lentas ele pode demorar alguns instantes
     for (let i = 0; i < 6; i++) {
-      const { data, error } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
+      let { data, error } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
       if (data) {
+        let quer = false;
+        try { quer = localStorage.getItem('apppani:quer-pani') === '1'; } catch { }
+        if (quer && data.role !== 'pani') {
+          try { localStorage.removeItem('apppani:quer-pani'); } catch { }
+          const { data: r } = await supabase.rpc('virar_pani');
+          if (r === 'ok') {
+            const { data: novo } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle();
+            if (novo) data = novo;
+          }
+        } else if (quer) {
+          try { localStorage.removeItem('apppani:quer-pani'); } catch { }
+        }
         setPerfil(data); gravaCache(data); setErroPerfil(false); tentativas.current = 0;
         return data;
       }

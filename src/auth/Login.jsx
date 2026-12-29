@@ -134,6 +134,10 @@ export default function Login({ admin = false }) {
     setSocial(provider);
     try {
       const nativo = ehNativo();
+      try {
+        if (modo === 'criar' && f.tipo === 'pani') localStorage.setItem('apppani:quer-pani', '1');
+        else localStorage.removeItem('apppani:quer-pani');
+      } catch { }
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider,
         options: {
@@ -168,6 +172,15 @@ export default function Login({ admin = false }) {
           </div>
         )}
 
+        {modo === 'criar' && (
+          <div className="flex gap-2">
+            {[['cliente', 'Sou cliente'], ['pani', 'Sou panificadora']].map(([k, l]) => (
+              <button key={k} type="button" onClick={() => setF({ ...f, tipo: k })}
+                className={`flex-1 rounded-lg py-2.5 text-sm border ${f.tipo === k ? 'bg-red-600 text-white border-red-600' : 'border-stone-300'}`}>{l}</button>
+            ))}
+          </div>
+        )}
+
         {modo !== 'esqueci' && (
           <>
             <div className="flex flex-col gap-2">
@@ -195,12 +208,6 @@ export default function Login({ admin = false }) {
         <form onSubmit={enviar} className="flex flex-col gap-3">
           {modo === 'criar' && (
             <>
-              <div className="flex gap-2">
-                {[['cliente', 'Sou cliente'], ['pani', 'Sou panificadora']].map(([k, l]) => (
-                  <button key={k} type="button" onClick={() => setF({ ...f, tipo: k })}
-                    className={`flex-1 rounded-lg py-2.5 text-sm border ${f.tipo === k ? 'bg-red-600 text-white border-red-600' : 'border-stone-300'}`}>{l}</button>
-                ))}
-              </div>
               <input className={inp} placeholder={f.tipo === 'pani' ? 'Nome da panificadora' : 'Seu nome'} value={f.nome} onChange={set('nome')} autoComplete="name" maxLength={60} />
             </>
           )}
