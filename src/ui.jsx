@@ -30,7 +30,7 @@ export function ToastProvider({ children }) {
       {t && (
         <div role="status" aria-live="polite"
           className={`fixed inset-x-4 z-[100] max-w-md mx-auto text-white text-sm rounded-xl px-4 py-3 shadow-lg ${t.tipo === 'erro' ? 'bg-red-700' : 'bg-stone-900'}`}
-          style={{ top: 'calc(env(safe-area-inset-top) + 0.75rem)' }}>
+          style={{ top: 'calc(var(--safe-area-inset-top, env(safe-area-inset-top)) + 0.75rem)' }}>
           {t.m}
         </div>
       )}
@@ -85,7 +85,7 @@ export function Sheet({ aberto, fechar, titulo, children }) {
     <div className="fixed inset-0 z-[90] bg-black/50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={titulo} onClick={fechar}>
       <div className="w-full max-w-md bg-white rounded-t-2xl max-h-[88dvh] overflow-y-auto overscroll-contain"
         onClick={(e) => e.stopPropagation()}
-        style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
+        style={{ paddingBottom: 'max(1rem, var(--safe-area-inset-bottom, env(safe-area-inset-bottom)))' }}>
         <div className="sticky top-0 bg-white flex items-center gap-2 px-4 pt-3 pb-2 border-b border-stone-100">
           <h2 className="font-bold flex-1">{titulo}</h2>
           <button onClick={fechar} aria-label="Fechar" className="p-1.5 -mr-1.5"><X size={20} /></button>
@@ -180,10 +180,10 @@ export function HorariosView({ p }) {
 export const Shell = ({ top, nav, children, scrollRef }) => (
   <div className="fixed inset-0 bg-stone-100 flex justify-center">
     <div className="relative w-full max-w-md h-full bg-white flex flex-col sm:border-x border-stone-200">
-      <header className="shrink-0 min-h-12 px-4 flex items-center gap-2 border-b border-stone-200" style={{ paddingTop: 'env(safe-area-inset-top)' }}>{top}</header>
+      <header className="shrink-0 min-h-12 px-4 flex items-center gap-2 border-b border-stone-200" style={{ paddingTop: 'var(--safe-area-inset-top, env(safe-area-inset-top))' }}>{top}</header>
       <main ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain">{children}</main>
       {nav && (
-        <nav className="shrink-0 border-t border-stone-200 flex justify-around pt-2 overflow-x-auto" style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}>{nav}</nav>
+        <nav className="shrink-0 border-t border-stone-200 flex justify-around pt-2 overflow-x-auto" style={{ paddingBottom: 'max(0.5rem, var(--safe-area-inset-bottom, env(safe-area-inset-bottom)))' }}>{nav}</nav>
       )}
     </div>
   </div>

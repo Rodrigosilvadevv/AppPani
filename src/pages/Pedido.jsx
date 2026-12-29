@@ -12,7 +12,7 @@ export default function Pedido() {
   return (
     <div className="min-h-screen bg-stone-100 flex justify-center">
       <div className="w-full max-w-md bg-white min-h-screen">
-        <header className="flex items-center gap-2 px-3 min-h-12 border-b border-stone-200" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+        <header className="flex items-center gap-2 px-3 min-h-12 border-b border-stone-200" style={{ paddingTop: 'var(--safe-area-inset-top, env(safe-area-inset-top))' }}>
           <Link to={destino} aria-label="Voltar" className="p-1"><ChevronLeft size={22} /></Link>
           <Logo size="text-xl" />
         </header>

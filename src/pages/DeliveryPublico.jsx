@@ -33,7 +33,7 @@ export default function DeliveryPublico() {
     <div className="min-h-screen bg-stone-100 flex justify-center">
       <div className="w-full max-w-2xl bg-white min-h-screen flex flex-col sm:border-x border-stone-200">
         <header className="sticky top-0 z-30 bg-white/95 backdrop-blur flex items-center gap-2 px-4 min-h-12 border-b border-stone-200"
-          style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+          style={{ paddingTop: 'var(--safe-area-inset-top, env(safe-area-inset-top))' }}>
           <Logo size="text-xl" />
           <span className="flex items-center gap-1 text-xs font-semibold text-blue-700"><Bike size={14} />Delivery</span>
           {recente && (

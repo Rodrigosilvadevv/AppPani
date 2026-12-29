@@ -157,7 +157,7 @@ export default function Login({ admin = false }) {
 
   return (
     <div className="min-h-full bg-stone-100 flex justify-center">
-      <div className="w-full max-w-md min-h-screen bg-white px-6 py-10 flex flex-col gap-4" style={{ paddingTop: 'max(2.5rem, env(safe-area-inset-top))' }}>
+      <div className="w-full max-w-md min-h-screen bg-white px-6 py-10 flex flex-col gap-4" style={{ paddingTop: 'max(2.5rem, var(--safe-area-inset-top, env(safe-area-inset-top)))' }}>
         <div className="text-center">
           <div className="text-5xl" aria-hidden="true">🥖</div><Logo />
           <p className="text-sm text-stone-600 mt-1">{titulo}</p>

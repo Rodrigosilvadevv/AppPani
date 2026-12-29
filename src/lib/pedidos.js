@@ -62,6 +62,8 @@ export async function fazerPedido(dados) {
     p_pagamento: dados.pagamento ?? null,
     p_troco: dados.troco ?? null,
     p_retirada: !!dados.retirada,
+    p_encomenda: !!dados.encomenda,
+    p_para: dados.para ?? null,
   });
   if (error) throw Object.assign(new Error(erroPedido(error)), { original: error });
   // a cozinha recebe aviso mesmo com o app fechado (se falhar, o pedido já está salvo)

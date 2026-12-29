@@ -115,7 +115,7 @@ export default function Legal() {
   return (
     <div className="min-h-screen bg-stone-100 flex justify-center">
       <div className="w-full max-w-md bg-white min-h-screen">
-        <header className="sticky top-0 bg-white border-b border-stone-200 px-3 py-2 flex items-center gap-2" style={{ paddingTop: 'max(0.5rem, env(safe-area-inset-top))' }}>
+        <header className="sticky top-0 bg-white border-b border-stone-200 px-3 py-2 flex items-center gap-2" style={{ paddingTop: 'max(0.5rem, var(--safe-area-inset-top, env(safe-area-inset-top)))' }}>
           <Link to="/" aria-label="Voltar" className="p-1"><ChevronLeft size={22} /></Link>
           <span className="font-bold text-sm">{priv ? 'Privacidade' : 'Termos de Uso'}</span>
         </header>

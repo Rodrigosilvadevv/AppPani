@@ -23,6 +23,7 @@ import {
 import { Capa, Redes } from '../components/perfil';
 import { ehUuid } from '../components/Acompanhar';
 import Delivery, { useMeusPedidos } from './Delivery';
+import { EntrarEquipe } from '../components/Equipe';
 
 const CATS = {
   pao: { nome: 'Pães', un: 'pão', ic: Wheat, emoji: '🥖' },
@@ -41,7 +42,7 @@ function ShellCliente({ top, itens, children, scrollRef }) {
       <div className="relative w-full h-full bg-white flex md:max-w-5xl md:border-x border-stone-200">
         {itens && (
           <aside className="hidden md:flex flex-col w-56 lg:w-64 shrink-0 border-r border-stone-200 px-3"
-            style={{ paddingTop: 'max(1.25rem, env(safe-area-inset-top))' }}>
+            style={{ paddingTop: 'max(1.25rem, var(--safe-area-inset-top, env(safe-area-inset-top)))' }}>
             <div className="px-3 pb-6"><Logo /></div>
             <nav className="flex flex-col gap-1" aria-label="Menu">
               {itens.map((i) => <ItemMenu key={i.label} {...i} lateral />)}
@@ -49,7 +50,7 @@ function ShellCliente({ top, itens, children, scrollRef }) {
           </aside>
         )}
         <div className="flex-1 min-w-0 flex flex-col">
-          <header className="shrink-0 border-b border-stone-200" style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+          <header className="shrink-0 border-b border-stone-200" style={{ paddingTop: 'var(--safe-area-inset-top, env(safe-area-inset-top))' }}>
             <div className="mx-auto w-full max-w-2xl min-h-12 px-4 flex items-center gap-2">{top}</div>
           </header>
           <main ref={scrollRef} className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
@@ -57,7 +58,7 @@ function ShellCliente({ top, itens, children, scrollRef }) {
           </main>
           {itens && (
             <nav className="md:hidden shrink-0 border-t border-stone-200 flex justify-around pt-2" aria-label="Menu"
-              style={{ paddingBottom: 'max(0.5rem, env(safe-area-inset-bottom))' }}>
+              style={{ paddingBottom: 'max(0.5rem, var(--safe-area-inset-bottom, env(safe-area-inset-bottom)))' }}>
               {itens.map((i) => <ItemMenu key={i.label} {...i} />)}
             </nav>
           )}
@@ -491,6 +492,11 @@ function Ajustes({ pedirLoc, loc, panis, bloqueios, seguindo, explorar }) {
       <Notificacoes seguindo={seguindo} explorar={explorar} />
 
       <DadosEntrega />
+
+      <EntrarEquipe abrirEquipe={() => {
+        try { localStorage.setItem('apppani:modo', 'equipe'); } catch { }
+        window.dispatchEvent(new Event('apppani:modo'));
+      }} />
 
       <button onClick={pedirLoc} className={`${btn2} flex items-center justify-center gap-2`}>
         <MapPin size={16} />{loc ? 'Atualizar minha localização' : 'Usar minha localização'}

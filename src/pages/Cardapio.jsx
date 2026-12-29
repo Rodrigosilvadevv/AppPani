@@ -123,7 +123,7 @@ export default function Cardapio() {
   return (
     <div className="min-h-screen bg-stone-100 flex justify-center">
       <div className="w-full max-w-md bg-white min-h-screen pb-28">
-        <div style={{ paddingTop: 'env(safe-area-inset-top)' }}>
+        <div style={{ paddingTop: 'var(--safe-area-inset-top, env(safe-area-inset-top))' }}>
           <Capa p={p}>
             <button onClick={share} aria-label="Compartilhar cardápio" className="bg-white/90 rounded-full p-2 shadow text-stone-700"><Share2 size={18} /></button>
           </Capa>
@@ -170,7 +170,7 @@ export default function Cardapio() {
       </div>
 
       {qtdTotal > 0 && !abrir && (
-        <div className="fixed bottom-0 inset-x-0 flex justify-center p-3" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+        <div className="fixed bottom-0 inset-x-0 flex justify-center p-3" style={{ paddingBottom: 'max(0.75rem, var(--safe-area-inset-bottom, env(safe-area-inset-bottom)))' }}>
           <button onClick={() => setAbrir(true)} className="w-full max-w-md bg-red-600 text-white rounded-xl py-3.5 px-4 font-semibold flex items-center justify-between shadow-lg">
             <span className="flex items-center gap-2"><ShoppingBag size={18} />Ver pedido ({qtdTotal})</span><span>{money(total)}</span>
           </button>

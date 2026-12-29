@@ -1,4 +1,4 @@
-import { Component, StrictMode, Suspense, lazy, useEffect } from 'react';
+import { Component, StrictMode, Suspense, lazy, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import './index.css';
@@ -11,6 +11,7 @@ import { SUPORTE_EMAIL } from './config';
 import Login from './auth/Login';
 import Redefinir from './auth/Redefinir';
 import Legal from './pages/Legal';
+import { useMinhaEquipe } from './components/Equipe';
 
 // As telas grandes entram por demanda: o app abre em menos tempo.
 const Cliente = lazy(() => import('./pages/Cliente'));
@@ -19,6 +20,7 @@ const Admin = lazy(() => import('./pages/Admin'));
 const Cardapio = lazy(() => import('./pages/Cardapio'));
 const Pedido = lazy(() => import('./pages/Pedido'));
 const DeliveryPublico = lazy(() => import('./pages/DeliveryPublico'));
+const EquipeApp = lazy(() => import('./pages/EquipeApp'));
 
 const Aviso = ({ children }) => (
   <div className="min-h-screen flex flex-col items-center justify-center gap-3 p-8 text-center"><Logo />{children}</div>
@@ -98,6 +100,24 @@ function PonteNativa() {
   return null;
 }
 
+const lerModo = () => { try { return localStorage.getItem('apppani:modo') || 'equipe'; } catch { return 'equipe'; } };
+
+function ClienteOuEquipe() {
+  const { user } = useAuth();
+  const { aprovada, lista, carregar } = useMinhaEquipe(user?.id);
+  const [modo, setModo] = useState(lerModo);
+  useEffect(() => {
+    const h = () => { setModo(lerModo()); carregar(); };
+    window.addEventListener('apppani:modo', h);
+    return () => window.removeEventListener('apppani:modo', h);
+  }, [carregar]);
+  if (lista === null) return <Spinner />;
+  if (aprovada && modo === 'equipe') {
+    return <EquipeApp membro={aprovada} virarCliente={() => { try { localStorage.setItem('apppani:modo', 'cliente'); } catch { } setModo('cliente'); }} />;
+  }
+  return <Cliente />;
+}
+
 function Home() {
   const { session, perfil, loading, erroPerfil, signOut } = useAuth();
   if (loading) return <Spinner />;
@@ -121,7 +141,7 @@ function Home() {
       </Aviso>
     );
   }
-  return <Cliente />;
+  return <ClienteOuEquipe />;
 }
 
 // /panipani — só entra quem tem role = 'adm' (verificado de novo no banco pelas políticas RLS)

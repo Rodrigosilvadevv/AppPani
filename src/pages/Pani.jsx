@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bike, BookOpen, Store, Check, ChevronLeft, ClipboardList, Copy, Eye, EyeOff, Flame, Home, LogOut, MapPin,
-  MessagesSquare, Minus, Navigation, Phone, Plus, QrCode, Send, Settings, Share2, ShoppingBag, Trash2,
+  MessagesSquare, Minus, Navigation, Package, Phone, Plus, QrCode, Send, Settings, Share2, ShoppingBag, Trash2,
   UtensilsCrossed, Users, Volume2, VolumeX, Wallet, X,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -24,12 +24,14 @@ import { validarTexto } from '../lib/moderacao';
 import { APP_URL, APP_VERSAO, SUPORTE_EMAIL } from '../config';
 import { BotaoComentar, BotaoCurtir, MenuItem, SheetComentarios, useContagemComentarios, useCurtidas } from '../components/social';
 import Chat from './Chat';
+import { ChegouDoFundo, EquipeAdm, EstoqueItem, MsgPedido, SheetLancarEncomenda, TempoPedido } from '../components/Equipe';
 
 /* ---------- auxiliares ---------- */
 const fmt = (v) => Number(v || 0).toFixed(2).replace('.', ',');         // 12.5 -> "12,50"
 const key = (s) => String(s).trim().toLowerCase();
 
 const CATS = { pao: ['🥖', 'Pão'], salgado: ['🥟', 'Salgado'], doce: ['🍰', 'Doce'] };
+const CATS_ITEM = { ...CATS, frios: ['🧀', 'Frios'] };
 const EX = { pao: 'Pão francês', salgado: 'Coxinha', doce: 'Brigadeiro' };
 
 /* =========================================================================
@@ -444,11 +446,12 @@ function CartaoPedido({ o, menu, ed, setEd, mudar, salvar, cancelar }) {
     <div className={`${card} text-sm ${tipo === 'delivery' ? 'border-blue-200' : ''}`}>
       <div className="flex items-center justify-between gap-2">
         <b className="text-base flex items-center gap-1.5">
-          {tipo === 'delivery' ? <>{ret ? <Store size={18} className="text-amber-700" /> : <Bike size={18} className="text-blue-700" />}{ret ? 'Retirada' : 'Delivery'} <span className="text-stone-400 font-normal text-xs">#{codigo(o.id)}</span></> : `Mesa ${o.mesa}`}
+          {tipo === 'delivery' ? <>{o.encomenda ? <Package size={18} className="text-purple-700" /> : ret ? <Store size={18} className="text-amber-700" /> : <Bike size={18} className="text-blue-700" />}{o.encomenda ? (ret ? 'Encomenda · retirada' : 'Encomenda · entrega') : ret ? 'Retirada' : 'Delivery'} <span className="text-stone-400 font-normal text-xs">#{codigo(o.id)}</span></> : `Mesa ${o.mesa}`}
         </b>
         <span className={`text-xs font-semibold rounded-full px-2 py-0.5 ${st.cor}`}>{st.txt}</span>
       </div>
       <div className="text-xs text-stone-500">{o.cliente ? `${o.cliente} · ` : ''}{tempo(o.created_at)}</div>
+      <TempoPedido o={o} />
 
       {tipo === 'delivery' && (
         <div className="mt-2 rounded-lg bg-stone-50 p-2 flex flex-col gap-1.5 text-xs">
@@ -506,6 +509,7 @@ function CartaoPedido({ o, menu, ed, setEd, mudar, salvar, cancelar }) {
               {tipo === 'mesa' && o.status !== 'pronto' && <button onClick={() => mudar([o], 'entregue')} className={`flex-1 ${btn2}`}>Finalizar</button>}
               <button onClick={() => cancelar(o)} className={`flex-1 ${btn2}`}>Cancelar</button>
             </div>
+            {o.user_id && <MsgPedido pedidoId={o.id} de="pani" />}
           </>
         )}
     </div>
@@ -518,11 +522,14 @@ function Pedidos({ lista, recarregar, menu, pid, som, setSom, delivery }) {
   const [tipo, setTipo] = useState('todos');
   const [f, setF] = useState('todos');
   const [ed, setEd] = useState(null);
+  const [lancar, setLancar] = useState(false);
 
-  const doTipo = lista.filter((o) => tipo === 'todos' || (o.tipo || 'mesa') === tipo);
+  const deTipo = (o, t) => (t === 'encomenda' ? Boolean(o.encomenda) : t === 'delivery' ? (o.tipo || 'mesa') === 'delivery' && !o.encomenda : (o.tipo || 'mesa') === t);
+  const doTipo = lista.filter((o) => tipo === 'todos' || deTipo(o, tipo));
   const n = (s) => doTipo.filter((o) => o.status === s).length;
-  const L = doTipo.filter((o) => f === 'todos' || o.status === f);
-  const nTipo = (t) => lista.filter((o) => (o.tipo || 'mesa') === t).length;
+  const L = doTipo.filter((o) => f === 'todos' || o.status === f)
+    .sort((x, y) => (tipo === 'encomenda' ? String(x.para_quando).localeCompare(String(y.para_quando)) : 0));
+  const nTipo = (t) => lista.filter((o) => deTipo(o, t)).length;
   const temDelivery = delivery || nTipo('delivery') > 0;
   const prontosMesa = lista.filter((o) => (o.tipo || 'mesa') === 'mesa' && o.status === 'pronto');
 
@@ -556,7 +563,7 @@ function Pedidos({ lista, recarregar, menu, pid, som, setSom, delivery }) {
     <div className="p-3 flex flex-col gap-3">
       {temDelivery && (
         <div className="flex rounded-xl bg-stone-100 p-1 text-xs font-semibold">
-          {[['todos', 'Tudo', lista.length], ['mesa', 'Mesa', nTipo('mesa')], ['delivery', 'Delivery', nTipo('delivery')]].map(([k, l, c]) => (
+          {[['todos', 'Tudo', lista.length], ['mesa', 'Mesa', nTipo('mesa')], ['delivery', 'Delivery', nTipo('delivery')], ...(nTipo('encomenda') ? [['encomenda', 'Encomendas', nTipo('encomenda')]] : [])].map(([k, l, c]) => (
             <button key={k} onClick={() => { setTipo(k); setF('todos'); }}
               className={`flex-1 rounded-lg py-2 flex items-center justify-center gap-1 ${tipo === k ? 'bg-white shadow-sm' : 'text-stone-500'}`}>
               {k === 'delivery' && <Bike size={14} />}{l} {c > 0 && <span className="text-red-600">{c}</span>}
@@ -572,12 +579,15 @@ function Pedidos({ lista, recarregar, menu, pid, som, setSom, delivery }) {
 
       <div className="flex gap-2">
         <button onClick={() => setEd('novo')} className={`flex-1 ${btn2} flex items-center justify-center gap-2`}><Plus size={16} />Pedido de mesa</button>
+        <button onClick={() => setLancar(true)} className={`flex-1 ${btn2} flex items-center justify-center gap-2`}><Package size={16} />Encomenda</button>
         {prontosMesa.length > 0 && tipo !== 'delivery' && (
           <button onClick={() => mudar(prontosMesa, 'entregue')}
             className={`flex-1 ${btn} flex items-center justify-center gap-2`}><Check size={16} />Finalizar prontos ({prontosMesa.length})</button>
         )}
       </div>
 
+      <ChegouDoFundo pid={pid} />
+      {lancar && <SheetLancarEncomenda pid={pid} fechar={() => setLancar(false)} feito={recarregar} />}
       {ed === 'novo' && <Editor novo ini={{ itens: [], total: 0 }} menu={menu} onSave={(d) => salvar(null, d)} onCancel={() => setEd(null)} />}
       {!L.length && (
         <Vazio t={tipo === 'delivery'
@@ -660,7 +670,7 @@ function SheetItem({ it, delivery, fechar, salvo }) {
         <input className={inp} maxLength={160} placeholder="Descrição (opcional)" value={f.descricao} onChange={(e) => setF({ ...f, descricao: e.target.value })} />
         {balcao && (
           <div className="flex gap-2">
-            {Object.entries(CATS).map(([k, [e, l]]) => <Chip key={k} on={f.cat === k} onClick={() => setF({ ...f, cat: f.cat === k ? null : k })}>{e} {l}</Chip>)}
+            {Object.entries(CATS_ITEM).map(([k, [e, l]]) => <Chip key={k} on={f.cat === k} onClick={() => setF({ ...f, cat: f.cat === k ? null : k })}>{e} {l}</Chip>)}
           </div>
         )}
         <div className="flex gap-2">
@@ -763,7 +773,7 @@ function CardapioAdm({ p }) {
         <input className={inp} maxLength={160} placeholder="Descrição (opcional)" value={f.descricao} onChange={(e) => setF({ ...f, descricao: e.target.value })} />
         {f.tipo === 'balcao' && (
           <div className="flex gap-2">
-            {Object.entries(CATS).map(([k, [e, l]]) => <Chip key={k} on={f.cat === k} onClick={() => setF({ ...f, cat: f.cat === k ? null : k })}>{e} {l}</Chip>)}
+            {Object.entries(CATS_ITEM).map(([k, [e, l]]) => <Chip key={k} on={f.cat === k} onClick={() => setF({ ...f, cat: f.cat === k ? null : k })}>{e} {l}</Chip>)}
           </div>
         )}
         <div className="flex gap-2">
@@ -788,19 +798,22 @@ function CardapioAdm({ p }) {
           </div>
           <div>
             {L.map((it) => (
-              <div key={it.id} className={`flex items-center gap-3 py-2 border-b border-stone-100 ${it.ativo ? '' : 'opacity-50'}`}>
+              <div key={it.id} className={`flex flex-wrap items-center gap-3 py-2 border-b border-stone-100 ${it.ativo ? '' : 'opacity-50'}`}>
                 <button onClick={() => setEditando(it)} className="flex items-center gap-3 flex-1 min-w-0 text-left" aria-label={`Editar ${it.nome}`}>
-                  <Pic src={it.img_url} emoji={it.tipo === 'bebida' ? '🥤' : it.tipo === 'chapa' ? '🍔' : CATS[it.cat]?.[0] || '🥖'} cls="!w-14 h-14 rounded-lg shrink-0" />
+                  <Pic src={it.img_url} emoji={it.tipo === 'bebida' ? '🥤' : it.tipo === 'chapa' ? '🍔' : CATS_ITEM[it.cat]?.[0] || '🥖'} cls="!w-14 h-14 rounded-lg shrink-0" />
                   <span className="flex-1 min-w-0 text-sm">
                     <span className="block font-semibold truncate">{it.nome}</span>
                     <span className="block text-xs text-stone-500">
-                      {TIPOS.find((t) => t[0] === it.tipo)?.[1] || it.tipo}{it.preco != null ? ` · ${precoFmt(it.preco, it.unidade)}` : ''}
+                      {TIPOS.find((t) => t[0] === it.tipo)?.[1] || it.tipo}{it.preco != null ? ` · ${precoFmt(it.preco, it.unidade)}` : <span className="text-amber-700"> · sem preço</span>}
                       {delivery && prontoDelivery(it) && <span className="text-blue-700"> · 🛵 delivery</span>}
                     </span>
                   </span>
                 </button>
                 <button onClick={() => alterna(it)} className={btn2}>{it.ativo ? 'Pausar' : 'Ativar'}</button>
                 <button onClick={() => remove(it)} aria-label={`Remover ${it.nome}`} className="p-2 text-stone-400"><Trash2 size={16} /></button>
+                {it.tipo === 'balcao' && it.ativo && it.preco != null && (
+                  <div className="basis-full pl-[4.25rem] -mt-1"><EstoqueItem it={it} salvar={async (x, d) => { await supabase.from('cardapio_itens').update(d).eq('id', x.id); load(); }} /></div>
+                )}
               </div>
             ))}
           </div>
@@ -1167,6 +1180,7 @@ function Ajustes({ p, reload }) {
         </div>
 
         <Delivery p={p} patch={patch} />
+        <EquipeAdm p={p} patch={patch} />
 
         <LinhaPush textoAtivo="Você recebe aviso de pedido, seguidor novo e comentário." textoInativo="Ative para saber de pedidos e seguidores novos." />
 

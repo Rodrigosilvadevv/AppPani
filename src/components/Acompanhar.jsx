@@ -11,6 +11,7 @@ import { abrirLink, haptic } from '../lib/native';
 import { ativarPush, erroPush, pushStatus } from '../lib/push';
 import { useRevalidar } from '../lib/hooks';
 import { IconeWhatsapp } from './perfil';
+import { MsgPedido, TempoPedido } from './Equipe';
 
 const ROTULO = { novo: 'Pedido recebido', preparando: 'Em preparo', pronto: 'Pronto', saiu: 'Saiu para entrega', entregue: 'Entregue' };
 const FINAIS = ['entregue', 'cancelado'];
@@ -97,7 +98,8 @@ export function AcompanharPedido({ id, rodape }) {
         {ret && !FINAIS.includes(o.status) && o.pani?.endereco && (
           <p className="text-xs text-stone-500 flex items-center gap-1"><MapPin size={12} />Retirar em: {o.pani.endereco}</p>
         )}
-        {tipo === 'delivery' && !ret && !FINAIS.includes(o.status) && o.pani?.tempo_entrega && (
+        <TempoPedido o={o} cliente />
+        {tipo === 'delivery' && !ret && !o.encomenda && !FINAIS.includes(o.status) && o.pani?.tempo_entrega && (
           <p className="text-xs text-stone-500 flex items-center gap-1"><Clock size={12} />Previsão de entrega: {o.pani.tempo_entrega}</p>
         )}
       </div>
@@ -153,6 +155,8 @@ export function AcompanharPedido({ id, rodape }) {
         {o.endereco && <p className="text-xs text-stone-500 mt-1 flex items-start gap-1"><MapPin size={12} className="shrink-0 mt-0.5" />{o.endereco}</p>}
         {o.obs && <p className="text-xs text-stone-500 mt-1">Obs.: {o.obs}</p>}
       </div>
+
+      {o.meu && <MsgPedido pedidoId={o.id} de="cliente" />}
 
       <div className="flex gap-2">
         {wa && <button onClick={() => abrirLink(wa)} className={`flex-1 ${btn2} flex items-center justify-center gap-2 text-green-700`}><IconeWhatsapp size={16} />Falar com a pani</button>}

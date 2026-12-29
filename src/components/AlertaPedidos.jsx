@@ -112,7 +112,7 @@ export function AlertaPedidos({ alertas, som, ver, dispensar, manterTela }) {
   if (!ultimo) return null;
   const delivery = ultimo.tipo === 'delivery';
   return (
-    <div className="fixed inset-x-0 top-0 z-[60] flex justify-center px-3 pointer-events-none" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>
+    <div className="fixed inset-x-0 top-0 z-[60] flex justify-center px-3 pointer-events-none" style={{ paddingTop: 'max(0.75rem, var(--safe-area-inset-top, env(safe-area-inset-top)))' }}>
       <div role="alert" aria-live="assertive"
         className={`pointer-events-auto w-full max-w-md rounded-2xl shadow-2xl border-2 bg-white p-4 animate-[alertaEntra_.25s_ease-out] ${delivery ? 'border-blue-600' : 'border-red-600'}`}>
         <div className="flex items-start gap-3">

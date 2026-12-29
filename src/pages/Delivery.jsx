@@ -10,8 +10,11 @@ import { AcompanharPedido } from '../components/Acompanhar';
 import { ABERTOS, PAGAMENTOS, STATUS, codigo, fazerPedido } from '../lib/pedidos';
 import { distKm, foneFmt, fresco, gramasFmt, kmFmt, linhaTotal, money, pn, precoFmt, soDigitos, statusAgora, tempo } from '../lib/util';
 import { haptic } from '../lib/native';
+import { TempoPedido } from '../components/Equipe';
 
-const CATS = { pao: ['🥖', 'Pães'], salgado: ['🥟', 'Salgados'], doce: ['🍰', 'Doces'] };
+const CATS = { pao: ['🥖', 'Pães'], salgado: ['🥟', 'Salgados'], doce: ['🍰', 'Doces'], frios: ['🧀', 'Frios'] };
+const VALIDADE_ITEM = { doce: 7 * 24 * 3600000 };
+const vencido = (i) => Boolean(i.renovado_em) && Date.now() - new Date(i.renovado_em).getTime() > (VALIDADE_ITEM[i.cat] || 24 * 3600000);
 const PESOS = [100, 200, 250, 500, 750, 1000, 1500, 2000];
 const sacolaKey = (id) => `apppani:sacola:${id}`;
 const lerSacola = (id) => { try { return JSON.parse(localStorage.getItem(sacolaKey(id))) || {}; } catch { return {}; } };
@@ -68,17 +71,21 @@ function SheetPeso({ it, gramas, salvar, fechar }) {
 }
 
 /* ---------- item da vitrine ---------- */
-function Item({ it, qtd, mudar, abrirPeso, aberto, quente }) {
+function Item({ it, qtd, mudar, abrirPeso, aberto: abertoLoja, quente, encomenda }) {
   const kg = it.unidade === 'kg';
+  const aberto = it.esgotado ? encomenda : abertoLoja;
   return (
     <div className="flex gap-3 py-3 border-b border-stone-100">
       <div className="relative shrink-0">
         <Pic src={it.img_url} emoji={CATS[it.cat]?.[0] || '🥖'} cls="!w-24 h-24 rounded-xl" alt={it.nome} />
-        {quente && <span className="absolute top-1 left-1 bg-green-600 text-white text-[10px] font-semibold rounded-full px-1.5 py-0.5">Saiu agora</span>}
+        {quente && !it.esgotado && <span className="absolute top-1 left-1 bg-green-600 text-white text-[10px] font-semibold rounded-full px-1.5 py-0.5">Saiu agora</span>}
+        {it.esgotado && <span className="absolute top-1 left-1 bg-stone-900 text-white text-[10px] font-semibold rounded-full px-1.5 py-0.5">Esgotado</span>}
       </div>
       <div className="flex-1 min-w-0 flex flex-col">
         <div className="font-semibold text-sm">{it.nome}</div>
         {it.descricao && <div className="text-xs text-stone-500 mt-0.5 line-clamp-2">{it.descricao}</div>}
+        {it.esgotado && <div className="text-[11px] text-stone-500 mt-0.5">{encomenda ? 'Acabou hoje. Dá para encomendar.' : 'Acabou por hoje.'}</div>}
+        {!it.esgotado && it.estoque != null && it.estoque <= 5 && <div className="text-[11px] text-amber-700 mt-0.5">Só restam {it.estoque}</div>}
         <div className="mt-auto flex items-center justify-between pt-1 gap-2">
           <span className="text-sm font-semibold">{precoFmt(it.preco, it.unidade)}</span>
           {!aberto ? null : kg ? (
@@ -108,16 +115,27 @@ function Checkout({ p, linhas, subtotal, mudar, abrirPeso, fechar, feito }) {
     const local = user ? {} : lerEntregaLocal();
     return {
       nome: perfil?.nome || local.nome || '', telefone: foneFmt(perfil?.telefone || local.telefone || ''),
-      endereco: local.endereco || '', pagamento: null, troco: '', obs: '', retirada: false,
+      endereco: local.endereco || '', pagamento: null, troco: '', obs: '', retirada: p.entrega === false,
+      encomenda: linhas.some((l) => l.item?.esgotado), dia: (() => { const d = new Date(); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })(), hora: '08:00',
     };
   });
+  const temEsgotado = linhas.some((l) => l.item?.esgotado);
+  const diaISO = (n) => {
+    const d = new Date(); d.setDate(d.getDate() + n);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  };
+  const paraQuando = () => {
+    const [a, m, d] = String(f.dia).split('-').map((x) => parseInt(x, 10));
+    const [h, mi] = String(f.hora || '08:00').split(':').map((x) => parseInt(x, 10) || 0);
+    return new Date(a, m - 1, d, h, mi, 0, 0).toISOString();
+  };
   const [busy, setBusy] = useState(false);
   const [erro, setErro] = useState('');
   const taxa = f.retirada ? 0 : Number(p.taxa_entrega) || 0;
   const minimo = Number(p.pedido_minimo) || 0;
   const total = Math.round((subtotal + taxa) * 100) / 100;
   const falta = Math.max(0, minimo - subtotal);
-  const aberto = statusAgora(p).aberto;
+  const aberto = statusAgora(p).aberto || f.encomenda;
   const temKg = linhas.some((l) => l.unidade === 'kg');
 
   // último endereço usado (só a própria pessoa enxerga)
@@ -131,6 +149,8 @@ function Checkout({ p, linhas, subtotal, mudar, abrirPeso, fechar, feito }) {
   const enviar = async () => {
     setErro('');
     if (!aberto) return setErro('A panificadora está fechada agora.');
+    if (temEsgotado && !f.encomenda) return setErro('Tem item esgotado na sacola. Tire ele ou faça uma encomenda.');
+    if (f.encomenda && !/^\d{2}:\d{2}$/.test(f.hora || '')) return setErro('Escolha a hora da encomenda.');
     if (falta > 0) return setErro(`Faltam ${money(falta)} para o pedido mínimo.`);
     if (!user && f.nome.trim().length < 2) return setErro('Informe seu nome.');
     if (!f.retirada && f.endereco.trim().length < 8) return setErro('Informe o endereço completo: rua, número e bairro.');
@@ -146,6 +166,7 @@ function Checkout({ p, linhas, subtotal, mudar, abrirPeso, fechar, feito }) {
         pani_id: p.id, tipo: 'delivery', itens: linhas.map((l) => ({ id: l.id, qtd: l.qtd })),
         cliente: f.nome.trim() || perfil?.nome || '', telefone: fone, endereco: f.retirada ? null : f.endereco.trim(), retirada: f.retirada,
         pagamento: f.pagamento, troco, obs: f.obs.trim(),
+        encomenda: f.encomenda, para: f.encomenda ? paraQuando() : null,
       });
       if (!user) {
         try { localStorage.setItem(ENTREGA_LOCAL, JSON.stringify({ nome: f.nome.trim(), telefone: fone, endereco: f.endereco.trim() })); } catch { /* ignora */ }
@@ -184,9 +205,30 @@ function Checkout({ p, linhas, subtotal, mudar, abrirPeso, fechar, feito }) {
       {temKg && <p className="mt-2 text-[11px] text-stone-400">Itens por kg: o peso pode variar um pouco na balança. A padaria avisa se o valor mudar.</p>}
 
       <div className="flex flex-col gap-2 mt-4">
+        {(p.encomendas || temEsgotado) && (
+          <>
+            <b className="text-sm">Para quando?</b>
+            <div role="radiogroup" className="grid grid-cols-2 gap-2">
+              {[[false, 'Agora', 'Sai do balcão'], [true, 'Encomendar', 'Para outro dia']].map(([v, l, d]) => (
+                <button key={l} type="button" role="radio" aria-checked={f.encomenda === v} disabled={!v && temEsgotado}
+                  onClick={() => { haptic(); setF({ ...f, encomenda: v }); }}
+                  className={`rounded-xl border px-3 py-2.5 text-left disabled:opacity-40 ${f.encomenda === v ? 'border-red-600 bg-red-50 ring-1 ring-red-600' : 'border-stone-300'}`}>
+                  <span className="text-sm font-semibold">{l}</span><span className="block text-xs text-stone-500">{d}</span>
+                </button>
+              ))}
+            </div>
+            {temEsgotado && !p.encomendas && <p className="text-xs text-red-700">Tem item esgotado na sacola. Tire ele para pedir.</p>}
+            {f.encomenda && (
+              <div className="flex gap-2 items-center">
+                <input type="date" className={inp} min={diaISO(1)} max={diaISO(15)} value={f.dia} onChange={(e) => setF({ ...f, dia: e.target.value })} aria-label="Dia da encomenda" />
+                <input type="time" className={`${inp} !w-28`} value={f.hora} onChange={(e) => setF({ ...f, hora: e.target.value })} aria-label="Hora da encomenda" />
+              </div>
+            )}
+          </>
+        )}
         <b className="text-sm">Como você quer receber?</b>
         <div role="radiogroup" className="grid grid-cols-2 gap-2">
-          {[[false, Bike, 'Entrega', Number(p.taxa_entrega) > 0 ? money(p.taxa_entrega) : 'Grátis'], [true, Store, 'Retirar na loja', 'Sem taxa']].map(([v, I, l, d]) => (
+          {[[false, Bike, 'Entrega', Number(p.taxa_entrega) > 0 ? money(p.taxa_entrega) : 'Grátis'], [true, Store, 'Retirar na loja', 'Sem taxa']].filter(([v]) => v || p.entrega !== false).map(([v, I, l, d]) => (
             <button key={l} type="button" role="radio" aria-checked={f.retirada === v} onClick={() => { haptic(); setF({ ...f, retirada: v }); }}
               className={`rounded-xl border px-3 py-2.5 text-left ${f.retirada === v ? 'border-red-600 bg-red-50 ring-1 ring-red-600' : 'border-stone-300'}`}>
               <span className="flex items-center gap-1.5 text-sm font-semibold"><I size={16} />{l}</span>
@@ -212,7 +254,7 @@ function Checkout({ p, linhas, subtotal, mudar, abrirPeso, fechar, feito }) {
         {!user && <p className="text-[11px] text-stone-400">Sem cadastro: depois de pedir, você acompanha o pedido por um link. Seus dados de entrega ficam salvos só neste aparelho.</p>}
         {erro && <p role="alert" className="text-sm text-red-700">{erro}</p>}
         <button onClick={enviar} disabled={busy || !aberto || falta > 0 || !linhas.length} className={`${btn} mt-1`}>
-          {busy ? 'Enviando…' : !aberto ? 'Fechado agora' : `Fazer pedido · ${money(total)}`}
+          {busy ? 'Enviando…' : !aberto ? 'Fechado agora' : `${f.encomenda ? 'Encomendar' : 'Fazer pedido'} · ${money(total)}`}
         </button>
         <button onClick={fechar} className={btn2}>Continuar escolhendo</button>
       </div>
@@ -239,7 +281,7 @@ export function Loja({ p, voltar, aoPedir }) {
           .not('cat', 'is', null).not('unidade', 'is', null).not('preco', 'is', null).order('nome'),
         supabase.from('fornadas').select('cat, itens, created_at').eq('pani_id', p.id).gte('created_at', desde).order('created_at', { ascending: false }).limit(30),
       ]);
-      setItens(a.data || []);
+      setItens((a.data || []).filter((i) => !vencido(i)));
       // itens que saíram numa fornada que ainda está fresquinha
       const nomes = new Set();
       (b.data || []).filter((f) => fresco(f.created_at, f.cat)).forEach((f) => (f.itens || []).forEach((n) => nomes.add(String(n).trim().toLowerCase())));
@@ -294,10 +336,11 @@ export function Loja({ p, voltar, aoPedir }) {
         <h2 className="font-bold text-lg leading-tight">{p.nome}</h2>
         <StatusBadge p={p} />
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-stone-600 mt-1">
-          <span className="flex items-center gap-1"><Bike size={13} />{taxa > 0 ? `Entrega ${money(taxa)}` : 'Entrega grátis'}</span>
+          {p.entrega !== false && <span className="flex items-center gap-1"><Bike size={13} />{taxa > 0 ? `Entrega ${money(taxa)}` : 'Entrega grátis'}</span>}
           <span className="flex items-center gap-1"><Store size={13} />Retirada na loja</span>
           <span className="flex items-center gap-1"><Clock size={13} />{p.tempo_entrega || '40–60 min'}</span>
           {Number(p.pedido_minimo) > 0 && <span>Mínimo {money(p.pedido_minimo)}</span>}
+          {p.encomendas && <span className="text-purple-700 font-semibold">Aceita encomendas</span>}
         </div>
         <Redes p={p} className="mt-2" />
       </div>
@@ -315,7 +358,7 @@ export function Loja({ p, voltar, aoPedir }) {
           : itens.length === 0 ? <Vazio t="Esta panificadora ainda não colocou produtos no delivery. Volte daqui a pouco!" />
           : L.map((it) => (
             <Item key={it.id} it={it} qtd={sacola[it.id] || 0} mudar={mudar} abrirPeso={setPeso} aberto={aberto}
-              quente={quentes.includes(it.nome.trim().toLowerCase())} />
+              quente={quentes.includes(it.nome.trim().toLowerCase())} encomenda={Boolean(p.encomendas)} />
           ))}
       </div>
 

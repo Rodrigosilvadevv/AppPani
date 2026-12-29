@@ -42,7 +42,7 @@ export default function Redefinir() {
 
   return (
     <div className="min-h-screen bg-stone-100 flex justify-center">
-      <form onSubmit={salvar} className="w-full max-w-md bg-white px-6 py-10 flex flex-col gap-3" style={{ paddingTop: 'max(2.5rem, env(safe-area-inset-top))' }}>
+      <form onSubmit={salvar} className="w-full max-w-md bg-white px-6 py-10 flex flex-col gap-3" style={{ paddingTop: 'max(2.5rem, var(--safe-area-inset-top, env(safe-area-inset-top)))' }}>
         <div className="text-center mb-2"><Logo /><p className="text-sm text-stone-600 mt-1">Crie uma nova senha</p></div>
         <input className={inp} type="password" required placeholder="Nova senha" value={s1} onChange={(e) => setS1(e.target.value)} autoComplete="new-password" minLength={SENHA_MIN} />
         <input className={inp} type="password" required placeholder="Repita a nova senha" value={s2} onChange={(e) => setS2(e.target.value)} autoComplete="new-password" minLength={SENHA_MIN} />
