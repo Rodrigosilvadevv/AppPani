@@ -6,7 +6,7 @@ import { ativarPush, erroPush, pushStatus } from './lib/push';
 import { ehNativo, haptic } from './lib/native';
 
 /* ---------- classes reaproveitadas ---------- */
-export const inp = 'w-full border border-stone-300 rounded-lg px-3 py-2.5 text-sm outline-none focus:border-stone-600 bg-white disabled:bg-stone-50 disabled:text-stone-400';
+export const inp = 'w-full border border-stone-300 rounded-lg px-3 py-2.5 text-base outline-none focus:border-stone-600 bg-white disabled:bg-stone-50 disabled:text-stone-400';
 export const btn = 'bg-red-600 text-white rounded-lg px-4 py-2.5 text-sm font-semibold active:opacity-80 disabled:opacity-50 min-h-11';
 export const btn2 = 'border border-stone-300 rounded-lg px-4 py-2.5 text-sm font-semibold active:bg-stone-100 disabled:opacity-50 min-h-11';
 export const btn3 = 'text-sm font-semibold text-red-700 active:opacity-70 px-2 py-2 min-h-11';
@@ -83,7 +83,7 @@ export function Sheet({ aberto, fechar, titulo, children }) {
   if (!aberto) return null;
   return (
     <div className="fixed inset-0 z-[90] bg-black/50 flex items-end justify-center" role="dialog" aria-modal="true" aria-label={titulo} onClick={fechar}>
-      <div className="w-full max-w-md bg-white rounded-t-2xl max-h-[88vh] overflow-y-auto overscroll-contain"
+      <div className="w-full max-w-md bg-white rounded-t-2xl max-h-[88dvh] overflow-y-auto overscroll-contain"
         onClick={(e) => e.stopPropagation()}
         style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
         <div className="sticky top-0 bg-white flex items-center gap-2 px-4 pt-3 pb-2 border-b border-stone-100">

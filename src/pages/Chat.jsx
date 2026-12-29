@@ -72,6 +72,7 @@ export default function Chat({ paniId, de }) {
       </div>
       <div className="shrink-0 flex gap-2 p-2 border-t border-stone-200">
         <input className={inp} placeholder="Mensagem" value={t} maxLength={1000} enterKeyHint="send"
+          onFocus={() => setTimeout(() => fim.current?.scrollIntoView({ block: 'end' }), 350)}
           onChange={(e) => setT(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && !enviando && go()} />
         <button onClick={go} disabled={enviando} aria-label="Enviar" className={btn}><Send size={16} /></button>
       </div>

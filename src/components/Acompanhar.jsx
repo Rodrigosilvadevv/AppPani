@@ -5,7 +5,7 @@ import { Bell, Bike, Check, ChefHat, CircleX, Clock, MapPin, PackageCheck, Recei
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../auth/AuthProvider';
 import { Spinner, btn2, card, useConfirm, useToast } from '../ui';
-import { PAGAMENTOS, PASSOS, STATUS, codigo } from '../lib/pedidos';
+import { PAGAMENTOS, PASSOS, STATUS, codigo, fluxo } from '../lib/pedidos';
 import { linhaTotal, linkWhatsapp, money, precoFmt, qtdFmt, tempo } from '../lib/util';
 import { abrirLink, haptic } from '../lib/native';
 import { ativarPush, erroPush, pushStatus } from '../lib/push';
@@ -67,7 +67,9 @@ export function AcompanharPedido({ id, rodape }) {
   }
 
   const tipo = o.tipo || 'mesa';
-  const passos = PASSOS[tipo];
+  const ret = fluxo(o) === 'retirada';
+  const passos = PASSOS[fluxo(o)];
+  const rotulo = (s) => (ret && s === 'pronto' ? 'Pronto para retirar' : ret && s === 'entregue' ? 'Retirado' : ROTULO[s]);
   const atual = passos.indexOf(o.status);
   const wa = linkWhatsapp(o.pani?.whatsapp, `Olá! Sobre o meu pedido #${codigo(o.id)} no AppPani.`);
 
@@ -88,11 +90,14 @@ export function AcompanharPedido({ id, rodape }) {
     <div className="px-4 py-6 flex flex-col gap-4">
       <div className="flex flex-col items-center text-center gap-2">
         <Icone status={o.status} tipo={tipo} />
-        <h1 className="font-bold text-lg leading-tight">{o.status === 'pronto' && tipo === 'mesa' ? 'Pronto! Já vai para a mesa' : STATUS[o.status]?.cliente || 'Pedido enviado'}</h1>
+        <h1 className="font-bold text-lg leading-tight">{o.status === 'pronto' && tipo === 'mesa' ? 'Pronto! Já vai para a mesa' : o.status === 'pronto' && ret ? 'Pronto! Pode vir buscar' : o.status === 'entregue' && ret ? 'Retirado — bom apetite!' : STATUS[o.status]?.cliente || 'Pedido enviado'}</h1>
         <p className="text-sm text-stone-600">
           {o.pani?.nome}{tipo === 'mesa' ? ` · Mesa ${o.mesa}` : ` · Pedido #${codigo(o.id)}`}
         </p>
-        {tipo === 'delivery' && !FINAIS.includes(o.status) && o.pani?.tempo_entrega && (
+        {ret && !FINAIS.includes(o.status) && o.pani?.endereco && (
+          <p className="text-xs text-stone-500 flex items-center gap-1"><MapPin size={12} />Retirar em: {o.pani.endereco}</p>
+        )}
+        {tipo === 'delivery' && !ret && !FINAIS.includes(o.status) && o.pani?.tempo_entrega && (
           <p className="text-xs text-stone-500 flex items-center gap-1"><Clock size={12} />Previsão de entrega: {o.pani.tempo_entrega}</p>
         )}
       </div>
@@ -113,7 +118,7 @@ export function AcompanharPedido({ id, rodape }) {
                   {i < passos.length - 1 && <span className={`w-0.5 h-6 ${i < atual ? 'bg-red-600' : 'bg-stone-200'}`} />}
                 </span>
                 <span className={`text-sm pt-0.5 ${feito ? 'font-semibold' : 'text-stone-400'}`}>
-                  {ROTULO[s]}{agora && <span className="text-xs font-normal text-stone-500"> · {tempo(o.updated_at || o.created_at)}</span>}
+                  {rotulo(s)}{agora && <span className="text-xs font-normal text-stone-500"> · {tempo(o.updated_at || o.created_at)}</span>}
                 </span>
               </li>
             );
@@ -136,13 +141,13 @@ export function AcompanharPedido({ id, rodape }) {
         {tipo === 'delivery' && (
           <>
             <div className="flex justify-between text-stone-500 border-t border-stone-100 mt-2 pt-2"><span>Produtos</span><span>{money(o.subtotal)}</span></div>
-            <div className="flex justify-between text-stone-500"><span>Entrega</span><span>{Number(o.taxa_entrega) > 0 ? money(o.taxa_entrega) : 'Grátis'}</span></div>
+            <div className="flex justify-between text-stone-500"><span>{ret ? 'Retirada na loja' : 'Entrega'}</span><span>{Number(o.taxa_entrega) > 0 ? money(o.taxa_entrega) : 'Grátis'}</span></div>
           </>
         )}
         <div className="flex justify-between font-bold border-t border-stone-200 mt-2 pt-2"><span>Total</span><span>{money(o.total)}</span></div>
         {tipo === 'delivery' && (
           <p className="text-xs text-stone-500 mt-2">
-            Pagamento na entrega: <b>{PAGAMENTOS[o.pagamento] || '—'}</b>{o.pagamento === 'dinheiro' && o.troco ? ` · troco para ${money(o.troco)}` : ''}
+            {ret ? 'Pagamento na retirada' : 'Pagamento na entrega'}: <b>{PAGAMENTOS[o.pagamento] || '—'}</b>{o.pagamento === 'dinheiro' && o.troco ? ` · troco para ${money(o.troco)}` : ''}
           </p>
         )}
         {o.endereco && <p className="text-xs text-stone-500 mt-1 flex items-start gap-1"><MapPin size={12} className="shrink-0 mt-0.5" />{o.endereco}</p>}

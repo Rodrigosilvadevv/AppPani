@@ -1,7 +1,7 @@
 // Delivery do cliente: escolhe a pani, monta a sacola (por unidade ou por peso), fecha o pedido
 // e acompanha ao vivo. O valor final é sempre recalculado no banco (fazer_pedido).
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Bike, ChevronLeft, ChevronRight, Clock, MapPin, Minus, Plus, Scale, Search, ShoppingBag, Trash2 } from 'lucide-react';
+import { Bike, ChevronLeft, Store, ChevronRight, Clock, MapPin, Minus, Plus, Scale, Search, ShoppingBag, Trash2 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from '../auth/AuthProvider';
 import { Chip, Pic, Sheet, Spinner, StatusBadge, Vazio, btn, btn2, card, inp, useToast } from '../ui';
@@ -108,12 +108,12 @@ function Checkout({ p, linhas, subtotal, mudar, abrirPeso, fechar, feito }) {
     const local = user ? {} : lerEntregaLocal();
     return {
       nome: perfil?.nome || local.nome || '', telefone: foneFmt(perfil?.telefone || local.telefone || ''),
-      endereco: local.endereco || '', pagamento: null, troco: '', obs: '',
+      endereco: local.endereco || '', pagamento: null, troco: '', obs: '', retirada: false,
     };
   });
   const [busy, setBusy] = useState(false);
   const [erro, setErro] = useState('');
-  const taxa = Number(p.taxa_entrega) || 0;
+  const taxa = f.retirada ? 0 : Number(p.taxa_entrega) || 0;
   const minimo = Number(p.pedido_minimo) || 0;
   const total = Math.round((subtotal + taxa) * 100) / 100;
   const falta = Math.max(0, minimo - subtotal);
@@ -133,7 +133,7 @@ function Checkout({ p, linhas, subtotal, mudar, abrirPeso, fechar, feito }) {
     if (!aberto) return setErro('A panificadora está fechada agora.');
     if (falta > 0) return setErro(`Faltam ${money(falta)} para o pedido mínimo.`);
     if (!user && f.nome.trim().length < 2) return setErro('Informe seu nome.');
-    if (f.endereco.trim().length < 8) return setErro('Informe o endereço completo: rua, número e bairro.');
+    if (!f.retirada && f.endereco.trim().length < 8) return setErro('Informe o endereço completo: rua, número e bairro.');
     const fone = soDigitos(f.telefone);
     if (fone.length < 10 || fone.length > 13) return setErro('Informe um telefone com DDD.');
     if (!f.pagamento) return setErro('Escolha a forma de pagamento.');
@@ -144,7 +144,7 @@ function Checkout({ p, linhas, subtotal, mudar, abrirPeso, fechar, feito }) {
     try {
       const r = await fazerPedido({
         pani_id: p.id, tipo: 'delivery', itens: linhas.map((l) => ({ id: l.id, qtd: l.qtd })),
-        cliente: f.nome.trim() || perfil?.nome || '', telefone: fone, endereco: f.endereco.trim(),
+        cliente: f.nome.trim() || perfil?.nome || '', telefone: fone, endereco: f.retirada ? null : f.endereco.trim(), retirada: f.retirada,
         pagamento: f.pagamento, troco, obs: f.obs.trim(),
       });
       if (!user) {
@@ -177,19 +177,30 @@ function Checkout({ p, linhas, subtotal, mudar, abrirPeso, fechar, feito }) {
       ))}
       <div className="border-t border-stone-200 mt-2 pt-2 text-sm flex flex-col gap-0.5">
         <div className="flex justify-between text-stone-500"><span>Produtos</span><span>{money(subtotal)}</span></div>
-        <div className="flex justify-between text-stone-500"><span>Entrega</span><span>{taxa > 0 ? money(taxa) : 'Grátis'}</span></div>
+        <div className="flex justify-between text-stone-500"><span>{f.retirada ? 'Retirada na loja' : 'Entrega'}</span><span>{taxa > 0 ? money(taxa) : 'Grátis'}</span></div>
         <div className="flex justify-between font-bold text-base"><span>Total</span><span>{money(total)}</span></div>
       </div>
       {falta > 0 && <p className="mt-2 text-xs rounded-lg bg-amber-50 text-amber-800 px-3 py-2">Pedido mínimo de {money(minimo)}. Faltam {money(falta)}.</p>}
       {temKg && <p className="mt-2 text-[11px] text-stone-400">Itens por kg: o peso pode variar um pouco na balança. A padaria avisa se o valor mudar.</p>}
 
       <div className="flex flex-col gap-2 mt-4">
-        <b className="text-sm">Entrega</b>
+        <b className="text-sm">Como você quer receber?</b>
+        <div role="radiogroup" className="grid grid-cols-2 gap-2">
+          {[[false, Bike, 'Entrega', Number(p.taxa_entrega) > 0 ? money(p.taxa_entrega) : 'Grátis'], [true, Store, 'Retirar na loja', 'Sem taxa']].map(([v, I, l, d]) => (
+            <button key={l} type="button" role="radio" aria-checked={f.retirada === v} onClick={() => { haptic(); setF({ ...f, retirada: v }); }}
+              className={`rounded-xl border px-3 py-2.5 text-left ${f.retirada === v ? 'border-red-600 bg-red-50 ring-1 ring-red-600' : 'border-stone-300'}`}>
+              <span className="flex items-center gap-1.5 text-sm font-semibold"><I size={16} />{l}</span>
+              <span className="text-xs text-stone-500">{d}</span>
+            </button>
+          ))}
+        </div>
+        {f.retirada && p.endereco && <p className="text-xs rounded-lg bg-stone-50 px-3 py-2 flex items-start gap-1.5"><MapPin size={13} className="shrink-0 mt-0.5 text-red-600" />Retire em: {p.endereco}</p>}
         <input className={inp} maxLength={60} placeholder={user ? 'Seu nome' : 'Seu nome *'} value={f.nome} onChange={(e) => setF({ ...f, nome: e.target.value })} autoComplete="name" />
         <input className={inp} type="tel" inputMode="tel" maxLength={20} placeholder="Telefone com DDD *" value={f.telefone} onChange={(e) => setF({ ...f, telefone: e.target.value })} autoComplete="tel" />
-        <textarea className={inp} rows={2} maxLength={300} placeholder="Endereço: rua, número, bairro e referência *" value={f.endereco} onChange={(e) => setF({ ...f, endereco: e.target.value })} autoComplete="street-address" />
+        {!f.retirada && <textarea className={inp} rows={2} maxLength={300} placeholder="Endereço: rua, número, bairro e referência *" value={f.endereco} onChange={(e) => setF({ ...f, endereco: e.target.value })} autoComplete="street-address" />}
 
-        <b className="text-sm mt-2">Pagamento na entrega</b>
+        <b className="text-sm mt-2">{f.retirada ? 'Pagamento na retirada' : 'Pagamento na entrega'}</b>
+        <p className="text-[11px] text-stone-400 -mt-1">O pagamento é feito direto com a panificadora. O app não cobra nada.</p>
         <div className="flex flex-wrap gap-2">
           {Object.entries(PAGAMENTOS).map(([k, l]) => <Chip key={k} on={f.pagamento === k} onClick={() => { haptic(); setF({ ...f, pagamento: k }); }}>{l}</Chip>)}
         </div>
@@ -284,6 +295,7 @@ export function Loja({ p, voltar, aoPedir }) {
         <StatusBadge p={p} />
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-stone-600 mt-1">
           <span className="flex items-center gap-1"><Bike size={13} />{taxa > 0 ? `Entrega ${money(taxa)}` : 'Entrega grátis'}</span>
+          <span className="flex items-center gap-1"><Store size={13} />Retirada na loja</span>
           <span className="flex items-center gap-1"><Clock size={13} />{p.tempo_entrega || '40–60 min'}</span>
           {Number(p.pedido_minimo) > 0 && <span>Mínimo {money(p.pedido_minimo)}</span>}
         </div>

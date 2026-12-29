@@ -110,7 +110,8 @@ Toda vez que mudar o código web: `npm run sync`.
 
 1. `npm run ios` abre o Xcode.
 2. Alvo **App** → *Signing & Capabilities*:
-   - Team: sua conta paga. Bundle Identifier: `app.apppani.mobile`.
+   - Team: sua conta paga. Bundle Identifier: **`com.apppani.app`** (é o que está cadastrado no portal da Apple; não troque).
+     O `app.apppani.mobile` é outra coisa: é o endereço de volta do login com Google/Apple (`app.apppani.mobile://login`) e o pacote do Android. Os dois convivem, não unifique.
    - **+ Capability → Push Notifications**.
    - **+ Capability → Background Modes** → marque *Remote notifications*.
    - Se usar links do site dentro do app: **Associated Domains** → `applinks:SEU-DOMINIO`.

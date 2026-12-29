@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Bike, BookOpen, Check, ChevronLeft, ClipboardList, Copy, Eye, EyeOff, Flame, Home, LogOut, MapPin,
+  Bike, BookOpen, Store, Check, ChevronLeft, ClipboardList, Copy, Eye, EyeOff, Flame, Home, LogOut, MapPin,
   MessagesSquare, Minus, Navigation, Phone, Plus, QrCode, Send, Settings, Share2, ShoppingBag, Trash2,
   UtensilsCrossed, Users, Volume2, VolumeX, Wallet, X,
 } from 'lucide-react';
@@ -16,7 +16,7 @@ import {
   DIAS, VALIDADE_H, foneFmt, fresco, getHorarios, idade, inicioDoDia, limpaInstagram, linhaTotal, linkMapa,
   linkWhatsapp, money, pn, precoFmt, qtdFmt, slugify, soDigitos, tempo,
 } from '../lib/util';
-import { ABERTOS, PAGAMENTOS, PROXIMO, STATUS, avisarStatus, codigo } from '../lib/pedidos';
+import { ABERTOS, PAGAMENTOS, PROXIMO, STATUS, avisarStatus, codigo, fluxo } from '../lib/pedidos';
 import { abrirLink, compartilhar, compartilharImagem, copiarTexto, haptic, pegarLocalizacao } from '../lib/native';
 import { Capa, IconeInstagram, IconeWhatsapp } from '../components/perfil';
 import { useRevalidar } from '../lib/hooks';
@@ -433,8 +433,10 @@ function AjusteTotal({ o, onSave, onCancel }) {
 
 function CartaoPedido({ o, menu, ed, setEd, mudar, salvar, cancelar }) {
   const tipo = o.tipo || 'mesa';
-  const prox = PROXIMO[tipo]?.[o.status];
-  const st = STATUS[o.status] || { txt: o.status, cor: 'bg-stone-100 text-stone-600' };
+  const ret = fluxo(o) === 'retirada';
+  const prox = PROXIMO[fluxo(o)]?.[o.status];
+  const st0 = STATUS[o.status] || { txt: o.status, cor: 'bg-stone-100 text-stone-600' };
+  const st = ret && o.status === 'pronto' ? { ...st0, txt: 'Aguardando retirada' } : st0;
   const wa = o.telefone ? linkWhatsapp(o.telefone, `Olá${o.cliente ? `, ${o.cliente}` : ''}! Aqui é da padaria, sobre o seu pedido #${codigo(o.id)}.`) : null;
   const sub = o.subtotal != null ? Number(o.subtotal) : null;
 
@@ -442,7 +444,7 @@ function CartaoPedido({ o, menu, ed, setEd, mudar, salvar, cancelar }) {
     <div className={`${card} text-sm ${tipo === 'delivery' ? 'border-blue-200' : ''}`}>
       <div className="flex items-center justify-between gap-2">
         <b className="text-base flex items-center gap-1.5">
-          {tipo === 'delivery' ? <><Bike size={18} className="text-blue-700" />Delivery <span className="text-stone-400 font-normal text-xs">#{codigo(o.id)}</span></> : `Mesa ${o.mesa}`}
+          {tipo === 'delivery' ? <>{ret ? <Store size={18} className="text-amber-700" /> : <Bike size={18} className="text-blue-700" />}{ret ? 'Retirada' : 'Delivery'} <span className="text-stone-400 font-normal text-xs">#{codigo(o.id)}</span></> : `Mesa ${o.mesa}`}
         </b>
         <span className={`text-xs font-semibold rounded-full px-2 py-0.5 ${st.cor}`}>{st.txt}</span>
       </div>
@@ -464,7 +466,7 @@ function CartaoPedido({ o, menu, ed, setEd, mudar, salvar, cancelar }) {
           )}
           <div className="flex items-center gap-1.5">
             <Wallet size={13} className="text-stone-500" />
-            <span><b>{PAGAMENTOS[o.pagamento] || 'Pagamento na entrega'}</b>{o.pagamento === 'dinheiro' && (o.troco ? ` · troco para ${money(o.troco)} (levar ${money(Number(o.troco) - Number(o.total))})` : ' · sem troco')}</span>
+            <span><b>{PAGAMENTOS[o.pagamento] || 'Pagamento na entrega'}</b>{ret && ' · paga na retirada'}{o.pagamento === 'dinheiro' && (o.troco ? ` · troco para ${money(o.troco)} (levar ${money(Number(o.troco) - Number(o.total))})` : ' · sem troco')}</span>
           </div>
         </div>
       )}
@@ -490,7 +492,7 @@ function CartaoPedido({ o, menu, ed, setEd, mudar, salvar, cancelar }) {
             {tipo === 'delivery' && sub != null && (
               <div className="mt-2 border-t border-stone-100 pt-2 text-xs text-stone-500 flex flex-col gap-0.5">
                 <div className="flex justify-between"><span>Produtos</span><span>{money(sub)}</span></div>
-                <div className="flex justify-between"><span>Entrega</span><span>{Number(o.taxa_entrega) > 0 ? money(o.taxa_entrega) : 'Grátis'}</span></div>
+                <div className="flex justify-between"><span>{ret ? 'Retirada na loja' : 'Entrega'}</span><span>{Number(o.taxa_entrega) > 0 ? money(o.taxa_entrega) : 'Grátis'}</span></div>
               </div>
             )}
             <div className="flex items-center justify-between mt-2 border-t border-stone-100 pt-2">
@@ -546,7 +548,7 @@ function Pedidos({ lista, recarregar, menu, pid, som, setSom, delivery }) {
 
   const filtros = [
     ['todos', 'Todos', doTipo.length], ['novo', 'Recebidos', n('novo')], ['preparando', 'Preparando', n('preparando')],
-    ...(tipo !== 'delivery' ? [['pronto', 'Prontos', n('pronto')]] : []),
+    ...(tipo !== 'delivery' || n('pronto') > 0 ? [['pronto', 'Prontos', n('pronto')]] : []),
     ...(tipo !== 'mesa' && temDelivery ? [['saiu', 'A caminho', n('saiu')]] : []),
   ];
 

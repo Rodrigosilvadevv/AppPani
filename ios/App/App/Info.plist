@@ -5,7 +5,7 @@
   <key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>en</string>
+	<string>pt-BR</string>
 	<key>CFBundleDisplayName</key>
         <string>AppPani</string>
 	<key>CFBundleExecutable</key>
@@ -60,13 +60,11 @@
 	<string>Main</string>
 	<key>UIRequiredDeviceCapabilities</key>
 	<array>
-		<string>armv7</string>
+		<string>arm64</string>
 	</array>
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
-		<string>UIInterfaceOrientationLandscapeLeft</string>
-		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<key>UISupportedInterfaceOrientations~ipad</key>
 	<array>
@@ -77,5 +75,17 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>O AppPani usa sua localização para mostrar as panificadoras perto de você.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>O AppPani usa a câmera para você tirar fotos dos produtos e do perfil.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>O AppPani acessa suas fotos para você escolher imagens dos produtos e do perfil.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>O AppPani salva imagens (como o QR Code do cardápio) nas suas fotos.</string>
+	<key>UIRequiresFullScreen</key>
+	<true/>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>

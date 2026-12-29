@@ -110,8 +110,20 @@ export async function pegarLocalizacao() {
 export async function iniciarNativo() {
   if (!ehNativo()) return;
   document.documentElement.classList.add('nativo');
+  ouvirRetornoLogin();
   // sem zoom por pinça (complementa o bridge do iOS e o viewport)
   document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+  // ao tocar num campo, garante que a linha digitada fique visível acima do teclado
+  const mostrarCampo = (alvo) => {
+    if (!alvo?.matches?.('input, textarea, select, [contenteditable="true"]')) return;
+    setTimeout(() => alvo.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300);
+  };
+  document.addEventListener('focusin', (e) => mostrarCampo(e.target));
+  try {
+    const { Keyboard } = await import('@capacitor/keyboard');
+    Keyboard.addListener('keyboardDidShow', () => mostrarCampo(document.activeElement));
+    if (plataforma() === 'ios') Keyboard.setAccessoryBarVisible({ isVisible: true }).catch(() => {});
+  } catch { /* sem plugin */ }
   try {
     const { StatusBar, Style } = await import('@capacitor/status-bar');
     await StatusBar.setStyle({ style: Style.Light }); // texto escuro sobre o topo branco
@@ -125,4 +137,35 @@ export async function esconderSplash() {
     const { SplashScreen } = await import('@capacitor/splash-screen');
     await SplashScreen.hide({ fadeOutDuration: 200 });
   } catch { /* ignora */ }
+}
+async function ouvirRetornoLogin() {
+  try {
+    const { App } = await import('@capacitor/app');
+    const { supabase } = await import('./supabase');
+    const tratar = async (url) => {
+      if (!url || !url.includes('://login')) return;
+      try {
+        const { Browser } = await import('@capacitor/browser');
+        Browser.close().catch(() => {});
+      } catch { }
+      const resto = url.split('#')[1] || url.split('?')[1] || '';
+      const p = new URLSearchParams(resto);
+      const erro = p.get('error_description') || p.get('error');
+      if (erro) {
+        window.dispatchEvent(new CustomEvent('apppani:login-erro', { detail: decodeURIComponent(erro.replace(/\+/g, ' ')) }));
+        return;
+      }
+      const access_token = p.get('access_token');
+      const refresh_token = p.get('refresh_token');
+      const code = p.get('code');
+      if (access_token && refresh_token) {
+        await supabase.auth.setSession({ access_token, refresh_token });
+      } else if (code) {
+        await supabase.auth.exchangeCodeForSession(code);
+      }
+    };
+    App.addListener('appUrlOpen', (e) => tratar(e.url));
+    const inicial = await App.getLaunchUrl();
+    if (inicial?.url) tratar(inicial.url);
+  } catch { }
 }

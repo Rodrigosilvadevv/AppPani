@@ -14,12 +14,17 @@ export const STATUS = {
 export const PASSOS = {
   mesa: ['novo', 'preparando', 'pronto', 'entregue'],
   delivery: ['novo', 'preparando', 'saiu', 'entregue'],
+  retirada: ['novo', 'preparando', 'pronto', 'entregue'],
 };
+
+// fluxo do pedido: mesa, delivery (entrega em casa) ou retirada (cliente busca na loja)
+export const fluxo = (o) => (o?.tipo === 'delivery' && o?.retirada ? 'retirada' : o?.tipo || 'mesa');
 
 // próximo passo e o texto do botão, na visão da pani
 export const PROXIMO = {
   mesa: { novo: ['preparando', 'Preparar'], preparando: ['pronto', 'Pronto'], pronto: ['entregue', 'Finalizar'] },
   delivery: { novo: ['preparando', 'Aceitar e preparar'], preparando: ['saiu', 'Saiu para entrega'], saiu: ['entregue', 'Entregue'] },
+  retirada: { novo: ['preparando', 'Aceitar e preparar'], preparando: ['pronto', 'Pronto para retirar'], pronto: ['entregue', 'Cliente retirou'] },
 };
 
 export const ABERTOS = ['novo', 'preparando', 'pronto', 'saiu'];
@@ -56,6 +61,7 @@ export async function fazerPedido(dados) {
     p_endereco: dados.endereco ?? null,
     p_pagamento: dados.pagamento ?? null,
     p_troco: dados.troco ?? null,
+    p_retirada: !!dados.retirada,
   });
   if (error) throw Object.assign(new Error(erroPedido(error)), { original: error });
   // a cozinha recebe aviso mesmo com o app fechado (se falhar, o pedido já está salvo)
